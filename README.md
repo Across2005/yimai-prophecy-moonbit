@@ -76,70 +76,62 @@ The engine is a neuro-inspired memory network. Eight modules map directly to con
 
 ```
 yimai_prophecy_moonbit/
-├── engine.mbt                  # Layer0: 零依赖预测记忆引擎内核（D1–D8, #22 TM/TB, MQM）
-├── util.mbt                    # 编码/TF-IDF/对齐/URL解码工具函数（P4 decode_pct 新增）
-├── yimai_prophecy_moonbit.mbt  # Lib 主入口（routes_meta 单一源 + lib 共享 helper 文档化）
-├── tests/                      # P5 仓库整理：18 个测试按主题分到 3 个 sub-package
-│   ├── core/                   #   核心/经典测试（69 测试）
-│   │   ├── moon.pkg            #   sub-package（独立 wasm-gc 测试目标）
-│   │   ├── _test_helpers.mbt   #   跨子包共享 helper（canon/topics + 6 fn，pub）
-│   │   ├── yimai_prophecy_moonbit_test.mbt          # 主测试（L1–L2 批量 Hit@3）
-│   │   ├── yimai_prophecy_moonbit_accept_test.mbt   # 验收测试台
-│   │   ├── yimai_prophecy_moonbit_bench_p1.mbt      # 基准 P1（pruned vs full acc）
-│   │   ├── yimai_prophecy_moonbit_benchmark_test.mbt
-│   │   ├── yimai_prophecy_moonbit_golden_test.mbt    # 黄金集回归
-│   │   ├── yimai_prophecy_moonbit_long_text_test.mbt # 长文本 / 分段 / 数字 token
-│   │   ├── yimai_prophecy_moonbit_tm_test.mbt       # TM 专项
-│   │   ├── yimai_prophecy_moonbit_v2_test.mbt       # V2 引擎 API
-│   │   └── yimai_prophecy_moonbit_wbtest.mbt        # 白盒内部测试
-│   ├── corpus/                 #   语料/数据集驱动测试（54 测试）
+├── engine.mbt                  # Layer0 根：常量 + struct + JSON I/O + make + to_json/from_json（schema 契约根）
+├── engine_index.mbt            # TM TF-IDF + term 倒排索引（fuzzy 剪枝 / enforce 加速）
+├── engine_learn.mbt            # remember/observe/predict/recall + value + 偏置/对比学习/attention/reward（D1–D8）
+├── engine_consolidate.mbt      # consolidate 4 段 + restore + WAL 增量日志（D6 + #21）
+├── engine_tm.mbt               # add_tm + fuzzy 家族 + concordance + load_tbx + enforce/check（#22）
+├── engine_mqm.mbt              # MQM/QE + 格式保真 + OCR 桩 + 区域对齐 + batch_apply（#2–#5）
+├── engine_io.mbt               # TMX/XLIFF 解析导出 + metrics + drift_report（#6–#7）
+├── engine_ops.mbt              # style/back_align/term_conflicts/retrieve_for_prompt + 主动学习/联邦/蒸馏
+├── util.mbt                    # 分词/TF-IDF/对齐/URL 解码/JSON 构造 helper（pub，供 cmd 层复用）
+├── yimai_prophecy_moonbit.mbt  # Lib 主入口（routes_meta / error_codes / api_version 单一源）
+├── tests/                      # 19 个测试文件 → 3 个 sub-package（合计 175 tests）
+│   ├── core/                   #   69 tests · 10 个文件（accept 8 / api_coverage 16 / benchmark 4 / bench_p1 2
+│   │   │                       #     / golden 7 / long_text 12 / main 1 / tm 10 / v2 6 / wbtest 3）
 │   │   ├── moon.pkg
-│   │   ├── _test_helpers.mbt   #   inline 副本（与 core/ 同步）
-│   │   ├── yimai_prophecy_moonbit_extended_corpus_test.mbt    # 6 个领域 11 测试
-│   │   ├── yimai_prophecy_moonbit_modern_corpus_test.mbt      # Modern Corpus：8 个前沿领域
-│   │   ├── yimai_prophecy_moonbit_roadmap_test.mbt            # Roadmap 增量语料
-│   │   ├── yimai_prophecy_moonbit_frontier_corpus_test.mbt    # Frontier Corpus：10 个领域 14 测试
-│   │   └── yimai_prophecy_moonbit_business_corpus_test.mbt    # 商务领域（P5 新增，ISO 11669 / GB/T 30539）
-│   └── feature/                #   扩展/新功能测试（52 测试）
-│       ├── moon.pkg
-│       ├── yimai_prophecy_moonbit_extension_test.mbt          # 扩展能力回归（E1–E18）
-│       ├── yimai_prophecy_moonbit_quality_test.mbt            # P4 质量/安全（T30–T37）
-│       ├── yimai_prophecy_moonbit_routes_test.mbt             # 端点元数据单一源测试
-│       └── yimai_prophecy_moonbit_mqm_reannotation_test.mbt   # P5 MQM 二次标注（Google 2025-10-28）
+│   │   └── _test_helpers.mbt   #   跨子包共享 helper（与 corpus/ 副本逐字节一致，CI 校验）
+│   ├── corpus/                 #   54 tests · 5 个文件（modern 11 / extended 11 / frontier 14 / business 3 / roadmap 15）
+│   └── feature/                #   52 tests · 4 个文件（extension 19 / quality 16 / routes 12 / mqm_reannotation 5）
 ├── cmd/
-│   ├── main/moon.pkg          # demo 程序（训练 → Hit@3 → replay → D8 冷启动 → consolidate → reward → restore）
-│   └── service/
-│       ├── moon.pkg           # 服务入口（`moon run cmd/service --target native` → 127.0.0.1:8787）
-│       ├── mcp.mbt            # MCP Server 实现（spec 2025-11-25 Streamable HTTP）
-│       ├── routes.mbt         # 27 个 HTTP 端点路由（24 + metrics + health + mqm_re_annotate）
-│       ├── tm_store.mbt       # 引擎持久化（`save_store` 深度守卫 P4）
-│       └── web/               # 前端工作台（静态资源，`serve_static` URL 解码 P4 修复）
-├── scripts/
-│   ├── dev.ps1                # 一键起服务（env check → build → run → seed → smoke）
-│   ├── push.ps1               # 双 remote 推送（github via ghproxy.net + gitlink）
-│   ├── smoke.ps1              # 烟雾测试（27 端点 + MCP）
-│   └── reorganize_repo.py     # 仓库整理复现脚本（git mv + add @lib. prefix + sub-package init）
-├── .githooks/
-│   └── pre-commit             # 本地门禁（`moon check` + `moon test --target wasm-gc`）
+│   ├── main/                   # demo 程序（训练 → Hit@3 → replay → D8 冷启动 → consolidate → reward → restore）
+│   └── service/                # 纯 MoonBit HTTP + MCP 服务（native，Windows 需 MSVC）
+│       ├── main.mbt            #   入口 + 进程内引擎单例（Ref[ProphecyEngine]）
+│       ├── routes.mbt          #   入口：dispatch / 路由表 / JSON I/O / 静态文件（27 端点中的派发层）
+│       ├── routes_security.mbt #   P9 安全 helper（Origin 校验 / 路径穿越 / body 上限）
+│       ├── routes_handlers_query.mbt   # 12 个查询/记忆类 handler
+│       ├── routes_handlers_metrics.mbt # 8 个度量/风格/对齐类 handler
+│       ├── routes_handlers_ops.mbt     # 6 个运维类 handler
+│       ├── mcp.mbt             #   MCP JSON-RPC 入口（initialize / tools/list / tools/call）
+│       ├── mcp_args.mbt        #   JSON 字段提取 + schema_prop
+│       ├── mcp_schemas.mbt     #   25 个 tool_def
+│       ├── mcp_dispatch.mbt    #   25 个 tool 派发
+│       ├── tm_store.mbt        #   引擎持久化（tmp + rename 原子写）
+│       ├── validate.mbt        #   字段级输入校验（长度/范围/可选字段）
+│       └── web/                #   前端工作台（index.html + app.js，无构建步骤）
+├── scripts/                    # setup/build/run/seed/smoke/dev/push + ci-check-test-helpers 等 CI 辅助脚本
+├── .github/workflows/ci.yml    # push/PR 自动跑 moon check + moon test --target wasm-gc
+├── .githooks/pre-commit        # 本地门禁（moon check + 175 测试 + helper 漂移哈希校验）
 ├── docs/
-│   ├── skill/SKILL.md         # WorkBuddy 技能编排手册（frontmatter agent_created=true）
-│   ├── harness-configs/       # 13 个 harness 配置（Claude Code / Cursor / Gemini CLI / ...）
-│   ├── plans/                 # 项目级 plan / note（按日期 YYYY-MM-DD-<topic>.md 命名）
-│   └── roadmap.md             # 项目路线图（中文转英文，仓库国际友好）
-├── AGENTS.md                  # AI agent 集成指南（含 Project layout 段：未来 _test.mbt 必须在子目录）
-├── README.md                  # 项目说明（badge 175/175 + P6 hardening + International Standards）
-├── CHANGELOG.md               # 版本变更记录
-└── LICENSE                    # MIT License
+│   ├── harness-configs/        # 13 个 harness 配置（Claude Code / Cursor / Gemini CLI / ...）
+│   ├── plans/                  # 项目级 plan / note（按日期 YYYY-MM-DD-<topic>.md 命名）
+│   └── roadmap.md              # 项目路线图（中文转英文，仓库国际友好）
+├── AGENTS.md                   # AI agent 集成指南（Project layout：新文件落点规则）
+├── CLAUDE.md / GEMINI.md       # 多 harness 伴生文件（指回 AGENTS.md）
+├── SKILL.md                    # WorkBuddy 技能编排手册（frontmatter: name/language/description）
+├── README.md                   # 项目说明（当前状态）
+├── CHANGELOG.md                # 版本变更记录（P 增量详情唯一来源）
+└── LICENSE                     # MIT License
 ```
 
 **三层架构**：
-- **Layer0（内核）**：`engine.mbt` + `util.mbt` —— 零依赖，仅依赖 `moonbitlang/core/json` + `core/math`
+- **Layer0（内核）**：`engine*.mbt`（8 个同包文件）+ `util.mbt` —— 零依赖，仅依赖 `moonbitlang/core/json` + `core/math`
 - **Layer1（服务层）**：`cmd/service/*` —— 纯 MoonBit HTTP/MCP 服务，27 个端点，原子写持久化
 - **Layer2（知识层）**：`docs/*` + `AGENTS.md` + `SKILL.md` —— 文档 + 技能编排 + 集成指南
 
 **测试策略**：
 - **契约回归**：175 个 test 跨 19 个文件（3 sub-package：`core` 69 / `corpus` 54 / `feature` 52）
-- **门禁**：`scripts/dev.ps1` + `.githooks/pre-commit` + `.github/workflows/ci.yml` —— 构建/提交前自动运行 `moon test --target wasm-gc`
+- **门禁**：`scripts/dev.ps1` + `.githooks/pre-commit` + `.github/workflows/ci.yml` —— 构建/提交/推送时自动运行 `moon test --target wasm-gc`
 - **目标**：175/175 全绿（wasm-gc 目标，可复现）
 
 ---
@@ -167,7 +159,7 @@ import {
 
 Clone the repo, then run the one-shot dev workflow (checks env → builds the native
 service → starts it on `127.0.0.1:8787` → seeds sample TM pairs → smoke-tests
-all 27 REST endpoints + 25 MCP tools):
+REST + MCP with 25 checks):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/dev.ps1
@@ -292,7 +284,7 @@ The engine is evaluated end-to-end on a **cutting-edge, purely English corpus** 
 | 21 | **Aviation (Frontier)** | Flight deck procedure automation, air traffic control coordination protocols, aircraft maintenance scheduling workflows |
 | 22 | **Space Exploration (Frontier)** | Mars mission planning workflows, orbital mechanics computation pipelines, satellite constellation deployment protocols |
 
-### Evaluation results — 25 tests, all passing (Modern + Extended + Frontier)
+### Evaluation results — 36 tests, all passing (Modern 11 + Extended 11 + Frontier 14)
 
 **Layer 0: Workflow prediction (8 domains × 6 steps × 5 rounds = 240 observations)**
 
@@ -386,15 +378,15 @@ Beyond the 8 original domains, the engine is additionally validated on **6 emerg
 | 5 | **Battery Technology & Solid-State Electrolytes** | LLZO garnet-type solid electrolyte ionic conductivity tuning, lithium metal anode dendrite suppression with ALD coatings |
 | 6 | **Space Tech & Satellite Constellations** | Starlink V2 laser inter-satellite link mesh routing, lunar surface habitat construction with regolith 3D printing |
 
-### Evaluation results — 14 tests, all passing
+### Evaluation results — 11 tests, all passing
 
 Tests span the same Layer 0–10 framework, covering workflow prediction, TM fuzzy match across robotics and fusion pairs, extended TBX glossary enforcement (6 new terms), cross-domain recall, cold-start generalization, deterministic serialization, consolidation/WAL, explainability, attention-gated recall, and active learning/federated export/distillation.
 
 ---
 
-## Frontier Corpus Evaluation — 10 Emerging Domains
+## Frontier Corpus Evaluation — 10 sub-domains / 8 themes
 
-**2026-08 P4 增量新增**：前 8 个（Modern + Extended）已覆盖 14 个前沿领域，Frontier Corpus 再增 10 个跨学科前沿领域，重点测试预测记忆引擎在**超长上下文（步骤超过 10 步）**和**复杂事实推理**场景下的泛化能力。所有测试在 `yimai_prophecy_moonbit_frontier_corpus_test.mbt`。
+**2026-08 P4 增量新增**：前 8 个（Modern + Extended）已覆盖 14 个前沿领域，Frontier Corpus 再增 **10 个子领域（归入 8 个主题）**，共 60 句对，重点测试预测记忆引擎在**超长上下文（步骤超过 10 步）**和**复杂事实推理**场景下的泛化能力。所有测试在 `yimai_prophecy_moonbit_frontier_corpus_test.mbt`；下表按主题合并展示（Science = Majorana 物理 + 凝聚态，Mathematics = BSD 猜想 + higher-category）。
 
 ### Frontier domains
 
@@ -451,17 +443,18 @@ Tests span the same Layer 0–10 framework, covering workflow prediction, TM fuz
 | `/api/qe_auto` | POST | `{"source","target","match_rate"}` | `{"qe_score","term_ok","mqm"}` | 自动 QE 评分 |
 | `/api/predict` | POST | `{"k"}` | `{"predictions","confidence","uncertainty"}` | 下一步预测 + 白盒 |
 | `/api/observe` | POST | `{"text","mtype"}` | `{"mid","status"}` | 记录真实步骤（学习/转移）→ 落盘 |
-| `/api/recall` | POST | `{"query","k"}` | `Array[{id,text,score,via_edges}]` | 激活扩散语义召回 |
+| `/api/recall` | POST | `{"query","k"}` | `Array[{id,text,type,score,activation,via_edges}]` | 激活扩散语义召回 |
 | `/api/explain` | POST | `{"mid"}` | 白盒卡片 | `value_breakdown` / `activation_path` 证据链 |
 | `/api/reward` | POST | `{"mid","score"}` | `{"ok"}` | **采纳/拒绝反馈 → predictive_value（闭环核心）** |
 | `/api/consolidate` | POST | `{"prune"}` | `{pruned,nodes,edges,...}` | 固化重放（价值重算 + 剪枝） |
 | `/api/retrieve_prompt` | POST | `{"query","k","threshold"}` | 三段式 | **TMPlm**：suggestions/terms/glossary 供 LLM prompt 注入 |
 | `/api/bleu` / `/api/chrf` | POST | `{"ref","hyp"}` | `{bleu}` / `{chrf}` | MT 质量评测（零依赖自实现） |
 | `/api/style_check` | POST | `{"text"}` | 问题数组 | 风格一致性（句长/标点/括号/术语命中） |
-| `/api/style_report` | POST | `{"text"?}` | `{sentence_count,avg_src_len,avg_tgt_len,formal_score,distribution,term_variants,tips}` | **风格一致报告**（记忆库分布 + 术语变体族 + 新译文偏离建议） |
+| `/api/style_report` | POST | `{"text"?}` | `{sentence_count,term_count,avg_src_len,avg_tgt_len,formal_score,distribution,term_variants,tips}` | **风格一致报告**（记忆库分布 + 术语变体族 + 新译文偏离建议） |
 | `/api/back_align` | POST | `{"source","target"}` | `{align_score,misaligns,ops}` | 回译 LCS 对齐（含字符级 ops 供热力图） |
 | `/api/term_conflicts` | POST | — | 冲突数组 | 一词多译 / 多词一译 |
-| `/api/fed_export` / `/api/fed_import` | POST | `{"added","updated"}` | `{status}` | 联邦增量导出/导入（FedAvg 端点层） |
+| `/api/fed_export` | POST | —（忽略请求体） | `{status,...}` | 联邦增量导出 |
+| `/api/fed_import` | POST | `{"added","updated"}` | `{status}` | 联邦增量导入（FedAvg 端点层） |
 | `/api/distill_inject` | POST | `{"table":{k:v}}` | `{status,keys}` | 蒸馏偏置表注入 |
 | `/api/active_learning` | POST | `{"k"}` | `Array[{id,text,uncertainty,role}]` | **主动学习推荐**（uncertainty+diversity 待标注句） |
 | `/api/tm_count` | GET | — | `{"tm_count"}` | 存量统计 |
@@ -550,7 +543,12 @@ curl -X POST localhost:8787/mcp -d '{"jsonrpc":"2.0","id":3,"method":"tools/call
 
 ## API Reference
 
-All public interfaces are methods of `ProphecyEngine` (encoding helpers in `util.mbt` are package-private).
+Most public interfaces are methods of `ProphecyEngine`. The root package also exports a set of
+`pub` helpers that the service layer reuses: `util.mbt` (`yimai_tokenize`, `numeric_tokens`,
+`split_into_segments`, `align_diff`, `levenshtein`, `char_ratio`, `bleu_score`, `chrf_score`,
+`decode_pct`, `role_of`/`roles_of`, `str_json`/`num_json`/`arr_json`/`obj`, `get_str`/`get_num`/
+`get_obj`/`get_field`, …) and `yimai_prophecy_moonbit.mbt` (`routes_meta`, `error_codes`,
+`api_version`, `baseline_paths`).
 
 ### Core (D1–D8, persistence, feedback)
 
@@ -599,7 +597,7 @@ All public interfaces are methods of `ProphecyEngine` (encoding helpers in `util
 |--------|-----------|-------------|
 | `add_tm` | `(src, tgt : String) -> String` | Add a translation-memory entry (source→target), build the TF index, return the node id. |
 | `fuzzy_match` | `(query : String, k : Int, threshold : Double) -> Json` | TM fuzzy match Top-K. **S1 升级评分** = `0.55·idf_dice + 0.20·char-2gram-dice + 0.15·token-set-dice + 0.10·position`（IDF 加权让罕见术语优先、2-gram 捕捉形态变体、token-set Dice 容忍词序重排）；returns `match_pct` / `sim_token` / `sim_tfidf` / `sim_char` / `sim_ngram` / `sim_tokenset`. (建议阈值 `threshold = 0.70`；MoonBit 无默认参数，调用方需显式传入。) |
-| `fuzzy_match_legacy` | `(query : String, k : Int, threshold : Double) -> Json` | **A/B 对照基线，长期保留不删除**（≥0.3.0 讨论移除）：旧公式 `0.7·token-cosine + 0.3·char-ratio`，4 处引用（`engine.mbt` + 2 test + 本 README）。新代码请用 `fuzzy_match`（S1 公式 + IDF 倒排剪枝）。 |
+| `fuzzy_match_legacy` | `(query : String, k : Int, threshold : Double) -> Json` | **A/B 对照基线，长期保留不删除**（≥0.3.0 讨论移除）：旧公式 `0.7·token-cosine + 0.3·char-ratio`，定义在 `engine_tm.mbt`，引用点为 2 个测试文件（`api_coverage_test` / `tm_test`）+ 本 README。新代码请用 `fuzzy_match`（S1 公式 + IDF 倒排剪枝）。 |
 | `concordance` | `(term : String, k : Int) -> Json` | Concordance search: returns all TM segments containing the query term, scored by term occurrence count (distinct from the `fuzzy_match` similarity score). |
 | `load_tbx` | `(xml : String, src_lang~ : String = "en-US", tgt_lang~ : String = "zh-CN") -> Int` | Parse a TBX (ISO 30042) termbase. Resolves source/target by each `langSet`'s `xml:lang` (default en-US→zh-CN; falls back to document order when absent). Returns the number of concept entries loaded. |
 | `enforce_terms` | `(text : String) -> Json` | Term enforcement: scan text for known terms (Latin terms require word boundaries, so `log` won't false-match `logical`), return hits with translation. |
@@ -612,12 +610,15 @@ All public interfaces are methods of `ProphecyEngine` (encoding helpers in `util
 This extension makes translation memory and terminology **first-class citizens** alongside the predictive core. It reuses the existing `yimai_tokenize` / `tf_vector` / `cosine` / `align_diff` / `clamp01` primitives — no new dependencies, no re-invented wheel.
 
 - **`add_tm(src, tgt)`** builds a `MemoryNode` of `mtype="tm"` carrying `text=source`, `translation=target` (and maintains the TM document-frequency index for IDF).
-- **`fuzzy_match`** (S1 upgrade) scores `0.55·idf_dice + 0.20·char-2gram-dice + 0.15·token-set-dice + 0.10·position` over `mtype=="tm"` nodes only. The IDF table (`ln((N+1)/(df+1))+1`) down-weights frequent words so rare domain terms dominate (R23); char 2-gram catches morphological variants; token-set Dice tolerates word reordering — a Chinese reordered query scores 0.91 with the new formula while the legacy one misses it entirely (R24). The old `0.7·token-cosine + 0.3·char-ratio` formula remains as `fuzzy_match_legacy` for A/B comparison.
+- **`fuzzy_match`** (S1 upgrade) scores `0.55·idf_dice + 0.20·char-2gram-dice + 0.15·token-set-dice + 0.10·position` over `mtype=="tm"` nodes only. The IDF table (`ln((N+1)/(df+1))+1`) down-weights frequent words so rare domain terms dominate (R23); char 2-gram catches morphological variants; token-set Dice tolerates word reordering — a Chinese reordered query still clears the 0.70 threshold with the new formula while the legacy one misses it entirely (R24). The old `0.7·token-cosine + 0.3·char-ratio` formula remains as `fuzzy_match_legacy` for A/B comparison.
 - **`concordance`** counts query-term occurrences per TM segment — *concordance % is term occurrence, distinct from the fuzzy similarity score* (per the research baseline).
-- **`load_tbx`** parses `TBX 2.0` (`<ntig><termGrp><term>` or simplified `<tig><term>`), language-aware via `xml:lang`, into `mtype="term"` nodes with `is_term=true`.
+- **`load_tbx`** parses the ISO 30042 `<martif>/<termEntry>/<langSet>/<ntig><termGrp><term>`
+  structure (TBX 3.0 aligned; the same element shape appears in TBX 2.0 documents, and the
+  simplified `<tig><term>` form is also accepted), language-aware via `xml:lang`, into
+  `mtype="term"` nodes with `is_term=true`.
 - **`enforce_terms` / `check_terms`** provide terminology lock-in and missed-term detection, with word-boundary-aware matching for Latin terms.
 
-All six methods are covered by regression tests **R16–R22** (see [Evaluation](#evaluation--test-results)).
+All six methods are covered by regression tests **R16–R25** (see [Evaluation](#evaluation--test-results)).
 
 ---
 
@@ -629,19 +630,30 @@ All six methods are covered by regression tests **R16–R22** (see [Evaluation](
 {
   "memories": {
     "m1": { "id":"m1","text":"解析源文件结构","type":"step",
-            "vec":{"解析":1,"源":1},"created":1,"last_used":3,
-            "use_count":2,"feedback":0,"edges":{"m2":0.30},
-            "predictive_value":0.42,"hit_count":1,"predict_count":1,
-            "is_term":false,"translation":"" }
+            "vec":{"解析":1,"源":1},"created":1,"last_used":3,"use_count":2,
+            "feedback":0,"edges":{"m2":0.30},"predictive_value":0.42,
+            "hit_count":1,"predict_count":1,"last_active":3,
+            "is_term":0.0,"translation":"" }
   },
   "transitions": { "m1": {"m2":1.0} },
   "episodes": [["m1","m2","m3"]],
   "context": ["m1","m2","m3"],
+  "cur_episode": ["m1"],
+  "last_pred": ["m4"],
   "stats": { "preds":1, "hits":1, "remembers":3, "evolutions":0 },
-  "seq": 3, "explore": 0.0, "clock": 3, "meta_hits": [1],
-  "snapshot": {}, "role_trans": {}, "role_index": {}
+  "seq": 3, "explore": 0.0, "clock": 3.0, "meta_hits": [1],
+  "snapshot": {}, "snap_trans": {}, "snap_role": {},
+  "trans2": {}, "domain_bias": {}, "hebb_lr": 0.3,
+  "attn_alpha": 0.0, "attn_beta": 0.0,
+  "wal_log": [], "role_trans": {}, "role_index": {}
 }
 ```
+
+> 顶层共 22 个键（上例全覆盖）：`memories` / `transitions` / `episodes` / `context` /
+> `cur_episode` / `last_pred` / `stats` / `seq` / `explore` / `clock` / `meta_hits` /
+> `snapshot` / `snap_trans` / `snap_role` / `trans2` / `domain_bias` / `hebb_lr` /
+> `attn_alpha` / `attn_beta` / `wal_log` / `role_trans` / `role_index`。
+> 节点共 15 个字段；注意 `is_term` 序列化为**数字** `1.0/0.0`（不是布尔）。
 
 > **TM / TermBase nodes** add two fields: a TM node carries `"type":"tm","translation":"<target>"`; a terminology node carries `"type":"term","is_term":true,"translation":"<target term>"`. Both are round-trip preserved through `to_json`/`from_json` (covered by R20).
 
@@ -727,7 +739,7 @@ All six methods are covered by regression tests **R16–R22** (see [Evaluation](
 All numbers below are produced by `moon test --target wasm-gc` and are reproducible.
 
 **Summary: `Total tests: 175, passed: 175, failed: 0`**
-(3 sub-packages: `tests/core/` 69 + `tests/corpus/` 54 + `tests/feature/` 52; 4 quantitative acceptance + 16 API coverage + 6 benchmark + 7 golden + 12 long-text + 10 TM + 6 v2 + 3 whitebox + 1 main; 11 modern corpus + 11 extended corpus + 14 frontier corpus + 3 business corpus + 15 roadmap regression; 19 extension E1–E19 + 16 P4 quality T1–T37 + 12 routes_meta + 5 mqm_re_annotate).
+(3 sub-packages: `tests/core/` 69 + `tests/corpus/` 54 + `tests/feature/` 52; 8 acceptance + 16 API coverage + 6 benchmark (4 + 2) + 7 golden + 12 long-text + 10 TM + 6 v2 + 3 whitebox + 1 main; 11 modern corpus + 11 extended corpus + 14 frontier corpus + 3 business corpus + 15 roadmap regression; 19 extension E1–E18 + 16 P4 quality (T1–T7, T4b, T30–T37) + 12 routes_meta + 5 mqm_re_annotate).
 
 | Layer | Check | Result | Evidence |
 |-------|-------|--------|----------|
@@ -751,7 +763,7 @@ All numbers below are produced by `moon test --target wasm-gc` and are reproduci
 
 The engine's Hit@3 is verified across multiple independent evaluation surfaces:
 
-- **Classic acceptance suite** (4 tests): Layer1 batch training → Hit@3=0.8246, determinism, JSON round-trip, consolidation.
+- **Classic acceptance suite** (8 tests): 4 Layer1 quantitative (batch training → Hit@3=0.8246, determinism, JSON round-trip, consolidation keeping core memory) + 4 Layer2 replay/冷启动 (known-project replay, D8 cold-start, white-box explain, persistence across restart).
 - **Modern corpus suite** (11 tests): 8 cutting-edge English domains, 240 training observations, Hit@3=0.7773, cold-start generalization on unseen domains, cross-domain semantic recall, deep fuzzy match, attention-gated recall, WAL event sourcing, federated export/import, and distillation.
 - **Regression suite** (R1–R25): TM/TB fuzzy match % (S1 IDF + 2-gram + word-order), concordance, TBX load+enforce+check, word-boundary (`log`≠`logical`), 3-language `xml:lang`, IDF discrimination, word-order tolerance, empty/short-query boundary.
 - **Extension suite** (E1–E18): QE+MQM, format-fidelity, multimodal-OCR-stub, batch-CI, TMS XLIFF/TMX, observability/drift.
@@ -760,9 +772,9 @@ Reproduce:
 
 ```bash
 cd yimai_prophecy_moonbit
-moon test --target wasm-gc      # all 175 tests (P6 hardened)
-moon test --target wasm-gc --filter Layer*   # modern + extended + frontier corpus (25 tests)
-moon test --target wasm-gc --filter T*       # P4 quality/security tests (T30–T51, 22 tests)
+moon test --target wasm-gc      # all 175 tests
+moon test --target wasm-gc --filter Layer*   # 30 tests（Layer0–Layer10 命名用例：Modern + Extended + acceptance 等）
+moon test --target wasm-gc --filter T*       # 38 tests（quality T1–T7/T4b/T30–T37 + frontier T38–T51 + business T42–T44）
 moon build --target wasm-gc     # library only
 cd cmd/main && moon build --target wasm-gc && moon run .
 ```
@@ -771,11 +783,11 @@ cd cmd/main && moon build --target wasm-gc && moon run .
 
 ## Extension API (#2–#7)
 
-All seven user-scoped extension capabilities are implemented in `engine.mbt` and regression-tested by `yimai_prophecy_moonbit_extension_test.mbt` (E1–E18). They are **zero-dependency** and **deterministic** — same input ⇒ same output.
+All seven user-scoped extension capabilities are implemented across the root-package `engine*.mbt` files (mainly `engine_mqm.mbt` / `engine_io.mbt` / `engine_ops.mbt`) and regression-tested by `yimai_prophecy_moonbit_extension_test.mbt` (E1–E18). They are **zero-dependency** and **deterministic** — same input ⇒ same output.
 
 | # | Capability | Key methods | Notes |
 |---|-----------|-------------|-------|
-| 2 | Quality estimation + MQM | `qe_score`, `mqm_tags`, `qe_auto` | `qe_score = 0.55·match_rate + 0.30·term_ok + 0.15·char_ratio` (cross-language length penalty dropped — it dragged scores to ~0.7 and distorted QE). `mqm_tags` emits `terminology / accuracy / fluency / omission` with `major / critical / minor` severity. |
+| 2 | Quality estimation + MQM | `qe_score`, `mqm_tags`, `qe_auto` | `qe_score = 0.50·match_rate + 0.25·term_ok + 0.10·char_ratio + 0.15·bleu`，结果 clamp 到 [0,1]（跨语言句对的字符相似度偏低，故只作正向加项，不作惩罚项）。`mqm_tags` emits `terminology / accuracy / fluency / omission` with `major / critical / minor` severity。 |
 | 3 | Format-fidelity round-trip | `check_format_fidelity`, `protect_tags` | Detects `missing` (source tag absent in target) / `extra` (target-only) inline tags & placeholders; `protect_tags` masks them to `__TAG__` so fuzzy token-cosine isn't polluted. |
 | 4 | Multimodal / screenshot | `ocr_image` (stub), `align_regions` | `ocr_image` is an **external boundary stub** (real OCR = Tesseract / vision-LLM, injected by host). Regions flow as JSON `{bbox, text}`; the engine does region ↔ TM alignment purely. |
 | 5 | Localization CI / batch | `batch_apply` | Top-1 TM match + term-gate per segment, threshold-driven → `{total, passed, failed, items}`. Drop-in for a CI localization gate. |
@@ -794,7 +806,7 @@ The "fast / accurate / beautiful" algorithm kernel is **fully landed** and contr
 
 | Roadmap entry | Engine implementation | Status |
 |---|---|---|
-| Role inverted-index + Top-K pruning + LRU pred cache | `role_members` / predict Top-K / `pred_cache` | ✅ |
+| Role inverted-index + Top-K pruning + pred cache | `role_members` / predict Top-K / `pred_cache`（引擎变更时全量失效，超容量清空，非 LRU） | ✅ |
 | 2nd-order Markov | `trans2` | ✅ |
 | Multi-granularity roles | `roles_of` | ✅ |
 | Adaptive LR + elastic forgetting | `hebb_lr` / `consolidate` | ✅ |
@@ -812,7 +824,7 @@ The "fast / accurate / beautiful" algorithm kernel is **fully landed** and contr
 | **Pure-MoonBit HTTP service** | `cmd/service`：27 端点 + 记忆闭环 + 原子写持久化 + 重启恢复 | ✅ (new) |
 | **MCP Server (/mcp)** | `cmd/service/mcp.mbt`：25 引擎能力 → MCP tools（spec 2025-11-25） | ✅ (new) |
 | **TMPlm 桥接 (M5)** | `retrieve_for_prompt` + `/api/retrieve_prompt`（三段式） | ✅ (new) |
-| **SKILL.md 编排壳** | `docs/skill/SKILL.md`（agent_created，安装见 For Agents） | ✅ (new) |
+| **SKILL.md 编排壳** | `SKILL.md`（仓库根目录，frontmatter: name/language/description） | ✅ (new) |
 | Translator workbench (web front-end) | `cmd/service/web`（四面板 + 记忆图谱） | ✅ (new，阶段 C 已交付) |
 | **Visual memory graph** | web 第 4 面板（recall 节点 + via_edges 边 → SVG 确定性环布局） | ✅ (new) |
 | **S4 评测 / M1 风格 / M2 回译 / M3 冲突** | `bleu_score`/`chrf_score`/`style_check`/`back_align`/`term_conflicts` + 端点 | ✅ (new) |
@@ -826,7 +838,7 @@ From the "translation-born skill" brainstorm — what's built vs. pending:
 | # | Capability | Status | Notes |
 |---|-----------|--------|-------|
 | 1 | **TM / TermBase first-class** (fuzzy match %, concordance, TBX enforcement) | ✅ Done | `moon test` 175/175 (P6 hardening 后); reviewed + hardened (word-boundary, `xml:lang`); S1 fuzzy-match upgrade (IDF + 2-gram + word-order, R23–R25); open-code-review + MoA fixes for `parse_tmx` cross-language/`</tu>` split + `mqm_tags` cross-language false positives + empty-target/language-variant robustness; P0 长文 + 数字守门加固（MAX_TOKENS 截断 / numeric_consistency MQM 维度 / fuzzy_match 长 query 不崩 / L1–L12 长文回归）; P4 fuzzy_match 抽公共 helper + drift_report.text_chrf_avg + MQM 严重度数值化; P6 last_body_oversize→Result enum 消 TOCTOU + NaN/Inf API 修正 + validate.mbt 同包。 |
-| 2 | **Quality estimation + MQM auto-eval** | ✅ Done | `qe_score` (0.55·match + 0.30·term + 0.15·char) + `mqm_tags` (terminology/accuracy/fluency/omission w/ severity). Tested E1–E3. |
+| 2 | **Quality estimation + MQM auto-eval** | ✅ Done | `qe_score` (0.50·match + 0.25·term + 0.10·char + 0.15·bleu, clamped to [0,1]) + `mqm_tags` (terminology/accuracy/fluency/omission w/ severity). Tested E1–E3. |
 | 3 | **Format-fidelity round-trip** | ✅ Done | `check_format_fidelity` (missing/extra tag detection) + `protect_tags` (mask tags to `__TAG__`). Tested E4–E5. |
 | 4 | **Multimodal / screenshot translation** | ✅ Done (OCR external stub) | `ocr_image` (external boundary) + `align_regions` (region ↔ TM align). Zero-dep engine speaks JSON at the OCR boundary; real OCR injected by host. Tested E6–E7. |
 | 5 | **Localization CI / batch pipeline** | ✅ Done | `batch_apply` (Top-1 TM + term-gate, threshold-driven) → `{total, passed, failed, items}`. Tested E8–E9. |
@@ -935,7 +947,7 @@ This package delivers a **zero-dependency, deterministic** "Prophecy Memory Netw
 > - **Gemini CLI** 用户：直接读 [`GEMINI.md`](./GEMINI.md) 即可
 > - 其他 harness（Cursor / Cline / Continue.dev / Roo Code / Windsurf / Copilot / Codex / Devin）：用 `AGENTS.md` 多 harness 接入表
 
-> **安装为 WorkBuddy skill（可选）**：仓库内 [`docs/skill/SKILL.md`](./docs/skill/SKILL.md) 是编排手册（frontmatter 含 `agent_created: true`，触发词 + 26 端点 API 手册 + MCP 接入 + 数据契约）。复制到 `~/.workbuddy/skills/yimai-prophecy/` 并重启 WorkBuddy 后即成为可用技能。
+> **安装为 WorkBuddy skill（可选）**：仓库根目录的 [`SKILL.md`](./SKILL.md) 是编排手册（frontmatter: `name` / `language` / `description`；触发词 + 27 端点 API 手册 + 25 MCP tools + 数据契约）。复制到 `~/.workbuddy/skills/yimai-prophecy/` 并重启 WorkBuddy 后即成为可用技能。
 
 **Path A — build & run (agent has the MoonBit toolchain):**
 
@@ -953,7 +965,7 @@ Then `moon add Across2005/yimai_prophecy_moonbit` and call any of the `ProphecyE
 
 **Path D — algorithm port (agent has no MoonBit but needs the capability in-process):**
 
-`engine.mbt` is pure-stdlib, zero-I/O, with constants (`HEBB_LR`, `EDGE_DECAY`, `BETA`, …) that map 1:1 to D1–D8. It can be reimplemented in Python / TypeScript / Go by reading the source — the most portable route for cross-language agent loading.
+The root-package engine files (`engine*.mbt` + `util.mbt`) are pure-stdlib, zero-I/O, with constants (`HEBB_LR`, `EDGE_DECAY`, `BETA`, …) that map 1:1 to D1–D8. They can be reimplemented in Python / TypeScript / Go by reading the source — the most portable route for cross-language agent loading.
 
 **Path E — MCP client (Claude Desktop / any MCP host):** ✅ 已实测。`cmd/service` 暴露 `/mcp` 端点（MCP spec 2025-11-25 Streamable HTTP），25 个引擎能力映射为 MCP tools（fuzzy_match / add_tm / check_terms / concordance / qe_auto / predict / observe / recall / explain / reward / consolidate / tm_count / ping / retrieve_prompt / bleu / chrf / style_check / style_report / back_align / term_conflicts / fed_export / fed_import / distill_inject / active_learning / mqm_re_annotate）。Claude Desktop 配置：
 
@@ -981,4 +993,4 @@ MIT — see [`LICENSE`](./LICENSE).
 
 - Built on the [MoonBit](https://www.moonbitlang.com) language and its `core` (`json`, `math`) packages.
 - README structure follows conventions of high-star open-source projects (e.g. `sharkdp/bat`, `BurntSushi/ripgrep`) and the idiomatic MoonBit library style of [`moonbit-community/moon_elk`](https://github.com/moonbit-community/moon_elk).
-- 完整架构方案（评审叙事 + 工程附录 13 章）：`译脉·先知2.0_完整架构方案.md`（黑客松定位、三层架构、确定性/零依赖/白盒三大卖点、S1 实证、增强路线图 S/M/L → 端点映射）。
+- 评审叙事与工程决策记录见 [`CHANGELOG.md`](./CHANGELOG.md)（每次 P 增量的 commit 列表与影响范围）与 [`docs/plans/`](./docs/plans/)（按日期归档的 plan / 评审报告）；路线图见 [`docs/roadmap.md`](./docs/roadmap.md)。
